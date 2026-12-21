@@ -1,0 +1,6 @@
+numpy>=1.26,<3
+pandas>=2.2,<3
+scikit-learn>=1.4,<2
+requests>=2.31,<3
+finance-datareader==0.9.208
+exchange-calendars>=4.8,<5
