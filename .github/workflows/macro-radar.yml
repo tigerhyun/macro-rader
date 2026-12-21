@@ -1,0 +1,47 @@
+name: Macro Radar v0.2 research
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 21 * * *' # 06:35 KST; research only, no emails
+permissions:
+  contents: read
+concurrency:
+  group: macro-radar-research
+  cancel-in-progress: false
+jobs:
+  collect-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Offline tests
+        run: |
+          python -m unittest -v test_collect.py
+          python macro_radar.py --self-test
+      - name: Collect and validate
+        run: python collect.py --out data/snapshot
+      - name: Research backtest (not live signals)
+        run: python macro_radar.py --data data/snapshot --out results
+      - name: Save audit and results even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macro-radar-audit-${{ github.run_id }}
+          path: |
+            data/snapshot/manifest.json
+            results/data_audit.csv
+            results/*metrics.csv
+            results/exploratory_features.csv
+            results/predictions.csv
+            results/weights.csv
+          if-no-files-found: warn
+          retention-days: 30
